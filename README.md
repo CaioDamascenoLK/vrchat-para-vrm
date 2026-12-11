@@ -9,6 +9,7 @@ Converte avatares do **VRChat** (`.unitypackage`) em **VRM**, pra usar como VTub
 - **Escolher peças** igual no VRChat: liga e desliga roupa, cabelo e acessório
 - Texturas certas por material (PSD também), cor, matiz e "colorir" por material
 - Mover, girar e mudar o tamanho das peças
+- **Corpo encolhido pras roupas:** as shape keys que afinam o corpo por baixo de uma roupa ("Shorts On", "Boots On"...) ficam ligadas só quando a peça está aparecendo, então tirar a roupa não deixa o corpo achatado
 - **Expressões:** puxa das animações do avatar (alegre, triste, brava...), visemas e piscada
 - **Perfect Sync:** exporta as 52 formas ARKit (ou Unified Expressions do VRCFaceTracking) quando o avatar tem
 - **PhysBones → Spring Bones** (cabelo, roupa, orelha, cauda balançando)

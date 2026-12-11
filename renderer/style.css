@@ -130,3 +130,5 @@ aside{min-height:0;overflow:hidden}
 .x:hover{color:var(--acc);border-color:var(--acc)}
 .exadd{display:grid;gap:6px;margin-top:6px}.exadd select{font-size:13px;min-height:34px;padding:4px 8px}
 .exsec{font:700 12.5px "Segoe UI",system-ui,sans-serif;color:var(--mute);margin:16px 0 0}
+
+#fitBox{margin-top:14px}.fitrow{display:grid;grid-template-columns:minmax(0,1fr) 118px;gap:8px;align-items:center;padding:7px 0;border-top:1px solid rgba(255,255,255,.06)}.fitrow .nm small{display:block;opacity:.75;margin-top:2px}.fitrow .tag.on{background:#7b3fe4;color:#fff}

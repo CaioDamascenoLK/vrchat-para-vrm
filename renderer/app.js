@@ -345,6 +345,7 @@ async function setModel(root, label) {
   S.sel.clear(); syncColorBox();
   setupExpressions();
   loadExprPrefs();
+  setupFit();
   renderMeshes(); renderShapes(); renderBones(); renderExprs(); renderSprings(); validate();
   $('#build').disabled = false;
   $('#imgBtns').hidden = !S.loose;
@@ -389,7 +390,7 @@ function renderMeshes() {
     return `<div class="row${S.adjItem === it ? ' cur' : ''}"><input type="checkbox" class="tog" data-m="${i}" id="mv${i}" ${m.visible ? 'checked' : ''}><label for="mv${i}" class="nm">${esc(short)}${it.def && S.desc ? '<span class="tag">padrão</span>' : ''}${moved ? '<span class="tag">ajustada</span>' : ''}<br><small>${m.geometry.attributes.position.count.toLocaleString('pt-BR')} vértices</small></label><button class="btn sm" data-adj="${i}">Ajustar</button></div>`;
   }).join('')).join('') : '<p class="empty">Nada com esse nome.</p>';
 }
-async function visChanged() { savePrefs(); renderMeshes(); validate(); hud(); renderSprings(); await loadVisibleTextures(); }
+async function visChanged() { applyFit(); savePrefs(); renderMeshes(); validate(); hud(); renderSprings(); await loadVisibleTextures(); }
 $('#meshList').addEventListener('change', ev => { const i = ev.target.dataset.m; if (i == null) return; S.items[+i].mesh.visible = ev.target.checked; visChanged(); });
 $('#meshList').addEventListener('click', ev => {
   if (ev.target.dataset.adj != null) { openAdjust(S.items[+ev.target.dataset.adj]); return; }
@@ -402,6 +403,85 @@ $('#meshList').addEventListener('click', ev => {
 $('#meshQ').addEventListener('input', renderMeshes);
 $('#resetVis').addEventListener('click', () => { S.items.forEach(it => it.mesh.visible = it.def); visChanged(); });
 $('#allOff').addEventListener('click', () => { S.items.forEach(it => it.mesh.visible = false); visChanged(); });
+
+// ---------- corpo encolhido pras roupas ----------
+// Muitos avatares têm shape keys que afinam/achatam o corpo por baixo de uma roupa (ex: "Shorts On", "Shrink_Boots").
+// Se a roupa sai, o corpo continuaria achatado. Aqui cada shape dessas fica ligada à(s) peça(s) dela
+// e só vale quando a peça está aparecendo.
+const FIT_RE = /shrink|hide|squish|squash|flat+en|flat|tuck|compress|smaller|thin+er|fix|clip|under|cloth|outfit|wear|[ _\-]on$|^on[ _]|[ _]on[ _]|_on\b/i;
+const STOP = new Set(['on', 'off', 'shrink', 'hide', 'fix', 'for', 'body', 'the', 'and', 'flat', 'flatten', 'squish', 'squash', 'tuck', 'compress', 'under', 'clip', 'cloth', 'clothes', 'outfit', 'wear', 'smaller', 'thin', 'left', 'right', 'mesh', 'shape', 'key', 'blend', 'acc', 'body_acc', 'bodyacc', 'other', 'misc', 'ver', 'version', 'new', 'old']);
+const toks = str => str.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z0-9]+/).filter(t => t.length >= 3 && !STOP.has(t) && !/^v?\d+$/.test(t));
+const tokMatch = (a, b) => a === b || (a.length >= 4 && b.length >= 4 && (a.startsWith(b) || b.startsWith(a)));
+const isBodyish = it => /body|hair|head|face|eye|teeth|tongue|nail|lash|brow/i.test(it.label) && !/acc|cloth|top|bottom|shoe|sock/i.test(it.cat + ' ' + it.label);
+function setupFit() {
+  S.fit = [];
+  let prefFit = {}; try { prefFit = (JSON.parse(localStorage.getItem(prefKey()) || 'null') || {}).fit || {}; } catch (e) { /* sem prefs */ }
+  const faceNames = new Set((S.faceBase || []).map(b => b.mesh.uuid + '|' + b.name));
+  const pieces = S.items.filter(it => !isBodyish(it) && it.rec);
+  const pTok = new Map(pieces.map(it => [it, toks(it.label.replace(/^[^:]+:\s*/, '')).concat(toks(it.cat))]));
+  const defOn = pieces.filter(it => it.def && !/hair|cabelo/i.test(it.cat));
+  for (const it of S.items) {
+    const ud = it.mesh.userData; if (!ud.sparse || !ud.morphNames) continue;
+    const defs = new Map(); (it.rec ? it.rec.blend : []).forEach((w, i) => { const nm = ud.morphNames[i]; if (w && nm) defs.set(nm, w / 100); });
+    for (const nm of ud.morphNames) {
+      const def = defs.get(nm) || 0, kw = FIT_RE.test(nm);
+      if (!def && !kw) continue;
+      if (!kw && /\b(ear|ears|eye|eyes|nose|mouth|brow|lip|lips|fang|fangs|teeth|tooth|cheek|face|tail|horn|horns|wing|wings|finger|nail|nails|chin|jaw|pupil|iris)\b/i.test(nm.replace(/[_\-.]/g, ' '))) continue; // é forma do corpo/rosto, não de roupa
+      if (faceNames.has(it.mesh.uuid + '|' + nm) || isExprMorph(it.mesh, nm)) continue;
+      // liga às peças que dividem palavras com o nome da shape
+      const st = toks(nm); let best = 0, links = [];
+      for (const pc of pieces) {
+        if (pc === it) continue;
+        const sc = st.filter(t => pTok.get(pc).some(u => tokMatch(t, u))).length;
+        if (sc > best) { best = sc; links = [pc]; } else if (sc && sc === best) links.push(pc);
+      }
+      if (!best) {
+        if (!def || !kw) continue;          // ligada no padrão sem dizer de qual roupa: depende das roupas padrão
+        links = defOn;
+        if (!links.length) continue;
+      }
+      const key = (ud.orig || it.mesh.name) + '|' + nm;
+      S.fit.push({ key, mesh: it.mesh, owner: it, name: nm, def, on: def || 1, links, guess: !best, mode: prefFit[key] || 'auto' });
+    }
+  }
+  applyFit(); renderFit();
+}
+function fitTarget(f) {
+  if (f.mode === 'on') return f.on;
+  if (f.mode === 'off') return 0;
+  if (!f.def && f.guess) return 0;
+  return f.links.some(l => l.mesh.visible) ? f.on : 0;
+}
+function applyFit() {
+  if (!S.fit || !S.fit.length) return;
+  const touched = new Set();
+  for (const f of S.fit) {
+    const ud = f.mesh.userData, w = fitTarget(f), had = ud.want.has(f.name);
+    if (w) { if (!had) touched.add(f.mesh); ud.want.set(f.name, w); if (had && f.mesh.morphTargetDictionary) f.mesh.morphTargetInfluences[f.mesh.morphTargetDictionary[f.name]] = w; }
+    else if (had) { ud.want.delete(f.name); touched.add(f.mesh); }
+  }
+  touched.forEach(applyMorphs);
+  renderFit();
+  if ($('#shapeBox').open) renderShapeList();
+}
+function renderFit() {
+  const box = $('#fitBox'); if (!box) return;
+  const list = S.fit || [];
+  box.style.display = list.length ? '' : 'none';
+  $('#fitList').innerHTML = list.map((f, i) => {
+    const w = fitTarget(f), names = f.links.slice(0, 2).map(l => l.label.replace(/^[^:]+:\s*/, '')).join(', ') + (f.links.length > 2 ? '…' : '');
+    return `<div class="fitrow"><div class="nm"><b>${esc(f.name)}</b><small>${f.guess ? 'roupas padrão' : 'peça: ' + esc(names)} · ${w ? '<span class="tag on">ativa</span>' : '<span class="tag">desligada</span>'}</small></div>
+      <select data-fit="${i}" aria-label="Quando usar ${esc(f.name)}"><option value="auto"${f.mode === 'auto' ? ' selected' : ''}>Automático</option><option value="on"${f.mode === 'on' ? ' selected' : ''}>Sempre</option><option value="off"${f.mode === 'off' ? ' selected' : ''}>Nunca</option></select></div>`;
+  }).join('');
+}
+document.addEventListener('change', ev => {
+  const i = ev.target.dataset && ev.target.dataset.fit; if (i == null) return;
+  S.fit[+i].mode = ev.target.value; applyFit(); savePrefs();
+});
+document.addEventListener('click', ev => {
+  if (!ev.target.dataset || ev.target.dataset.fitall == null) return;
+  (S.fit || []).forEach(f => f.mode = ev.target.dataset.fitall); applyFit(); savePrefs();
+});
 
 // ---------- mover / girar / tamanho de uma peça ----------
 // O ajuste é aplicado nos vértices (em volta do centro da peça), então vale também no VRM exportado.
@@ -708,7 +788,8 @@ function savePrefs() {
       if (Object.keys(ch).length) mats[st.key] = ch;
     }
     const exprs = {}; for (const [k, arr] of Object.entries(S.exprs)) exprs[k] = arr.map(r => ({ m: r.mesh.userData.orig || r.mesh.name, n: r.name, w: r.w ?? 1 }));
-    try { localStorage.setItem(prefKey(), JSON.stringify({ vis, mats, xf, exprs, faceBase: S.faceBaseOn })); } catch (e) { /* sem storage */ }
+    const fit = {}; (S.fit || []).forEach(f => { if (f.mode !== 'auto') fit[f.key] = f.mode; });
+    try { localStorage.setItem(prefKey(), JSON.stringify({ vis, mats, xf, exprs, faceBase: S.faceBaseOn, fit })); } catch (e) { /* sem storage */ }
   }, 300);
 }
 function loadExprPrefs() {
