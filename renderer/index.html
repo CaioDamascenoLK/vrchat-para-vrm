@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' vrc:; script-src 'self' vrc:; worker-src 'self' vrc: blob:; img-src 'self' vrc: blob: data:; style-src 'self' 'unsafe-inline'; connect-src 'self' vrc: blob: data:; font-src 'self' vrc: data:">
+<title>VRChat para VRM</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>VRChat <b>→</b> VRM</h1>
+  <p>Abra o .unitypackage do avatar. As roupas, materiais, física e expressões vêm do jeito que estão no VRChat, e você troca o que quiser antes de exportar.</p>
+  <button class="btn" id="openBtn">Abrir avatar</button>
+</header>
+<main>
+  <section id="stage" aria-label="Visualização 3D">
+    <div id="drop">
+      <div class="card" id="dropCard">
+        <h2>Solte o avatar aqui</h2>
+        <p>O jeito certo é o <b>.unitypackage</b> do avatar: daí eu leio o prefab e trago tudo como está no VRChat. Também abre um <b>.vrm</b> pronto (para ajustar e exportar de novo) ou um <b>.fbx</b> solto.</p>
+        <div class="btns center"><button class="btn pri" id="pickBtn">Escolher arquivo</button></div>
+        <p class="small">Pacotes grandes são descompactados direto no disco, uma vez só. Na segunda vez abre na hora.</p>
+      </div>
+    </div>
+    <div id="hud"></div>
+      <div class="float" id="adjBox" hidden>
+        <div class="cb-head"><b>Ajustar: <span id="adjName"></span></b></div>
+        <div class="grid2 cgrid" id="adjGrid"></div>
+        <div class="btns"><button class="btn sm" id="adjReset">Voltar ao original</button><button class="btn sm" id="adjClose">Fechar</button></div>
+    </div>
+    <div id="testbar" class="btns">
+      <button class="btn sm" id="tBlink">Piscar</button><button class="btn sm" id="tTalk">Falar A I U E O</button><button class="btn sm" id="tWave">Acenar</button><button class="btn sm" id="tBack">Voltar a editar</button>
+    </div>
+    <div id="busy"><div class="box"><b id="busyT">Carregando…</b><div class="bar"><i id="busyB"></i></div><small id="busyS"></small></div></div>
+  </section>
+  <aside>
+    <nav role="tablist" id="tabs">
+      <button role="tab" data-t="pecas" aria-selected="true"><span class="n">1</span>Peças</button>
+      <button role="tab" data-t="mats"><span class="n">2</span>Materiais</button>
+      <button role="tab" data-t="ossos"><span class="n">3</span>Ossos</button>
+      <button role="tab" data-t="exp"><span class="n">4</span>Rosto</button>
+      <button role="tab" data-t="fis"><span class="n">5</span>Física</button>
+      <button role="tab" data-t="out"><span class="n">6</span>Arquivo</button>
+    </nav>
+    <div class="tab on" id="t-pecas">
+      <h3>Roupas e acessórios</h3>
+      <p class="hint">Começa igual ao seu avatar no VRChat. Ligue e desligue as peças como no menu de toggles.</p>
+      
+      <input type="search" id="meshQ" placeholder="Filtrar peças">
+      <div class="btns"><button class="btn sm" id="resetVis">Voltar ao padrão do VRChat</button><button class="btn sm" id="allOff">Esconder tudo</button></div>
+      <div id="meshList"><p class="empty">Abra um avatar para ver as peças.</p></div>
+      <details id="shapeBox"><summary>Shape keys</summary>
+        <p class="hint">Os valores já vêm do prefab (ex: encolher o corpo por baixo da roupa). O que ficar aqui é gravado no VRM.</p>
+        <select id="shapeMesh"></select>
+        <input type="search" id="shapeQ" placeholder="Filtrar shape keys" style="margin-top:8px">
+        <div id="shapeList"></div>
+      </details>
+    </div>
+    <div class="tab" id="t-mats">
+      <h3>Materiais</h3>
+      <p class="hint">Cada material já usa a textura principal do .mat do Unity. Texturas gigantes são reduzidas para não pesar.</p>
+      <label class="field"><span>Tamanho máximo das texturas</span><select id="texMax"><option value="1024">1024 px (leve)</option><option value="2048" selected>2048 px (recomendado)</option><option value="4096">4096 px (original, pesado)</option></select></label>
+      <div class="btns" id="imgBtns" hidden><button class="btn sm" id="addImgs">Adicionar texturas…</button></div>
+      <div class="colorbox" id="colorBox">
+        <div class="cb-head"><b id="selInfo">Selecione materiais para mudar a cor</b></div>
+        <div class="btns"><button class="btn sm" data-selq="all">Todos</button><button class="btn sm" data-selq="hair">Só cabelo</button><button class="btn sm" data-selq="none">Nenhum</button></div>
+        <div class="grid2 cgrid" id="cGrid">
+          <label for="cHue">Matiz</label><div class="rng"><input type="range" id="cHue" min="-180" max="180" value="0"><output id="oHue">0°</output></div>
+          <label for="cSat">Saturação</label><div class="rng"><input type="range" id="cSat" min="0" max="200" value="100"><output id="oSat">100%</output></div>
+          <label for="cBri">Brilho</label><div class="rng"><input type="range" id="cBri" min="0" max="200" value="100"><output id="oBri">100%</output></div>
+          <label for="cTint">Tingir</label><div class="rng"><input type="color" id="cTint" value="#ffffff"><small class="mute">multiplica a cor</small></div>
+          <label for="cColz">Colorir</label><div class="rng"><input type="color" id="cColz" value="#ff6a4d"><input type="range" id="cAmt" min="0" max="100" value="0" aria-label="Intensidade do colorir"><output id="oAmt">0%</output></div>
+        </div>
+        <p class="hint small2">Matiz só muda o que já tem cor. Para roupa preta, branca ou cinza use "Colorir".</p>
+        <div class="btns"><button class="btn sm" id="cReset">Voltar à cor original</button></div>
+      </div>
+      <div id="matList"><p class="empty">Nenhum material ainda.</p></div>
+    </div>
+    <div class="tab" id="t-ossos">
+      <h3>Esqueleto humanoide</h3>
+      <p class="hint">Preenchi pelo nome e pela posição dos ossos. Os marcados com * são obrigatórios no VRM.</p>
+      <div class="grid2" id="boneGrid"></div>
+      <details><summary>Dedos</summary><div class="grid2" id="fingerGrid"></div></details>
+    </div>
+    <div class="tab" id="t-exp">
+      <h3>Expressões e boca</h3>
+      <p class="hint">Os visemas vêm do Avatar Descriptor do VRChat. Segure "ver" para testar.</p>
+      <div id="expList"><p class="empty">O modelo precisa ter shape keys.</p></div>
+    </div>
+    <div class="tab" id="t-fis">
+      <h3>Física</h3>
+      <p class="hint" id="fisHint">Cada PhysBone do VRChat vira um spring bone do VRM. Só entram as que mexem em peças visíveis.</p>
+      <div class="grid2" style="margin-bottom:10px">
+        <label for="kStiff">Rigidez</label><input type="range" id="kStiff" min="0.3" max="3" step="0.1" value="1">
+        <label for="kDrag">Amortecer</label><input type="range" id="kDrag" min="0.3" max="1.6" step="0.1" value="1">
+      </div>
+      <div id="springList"><p class="empty">Nada ainda.</p></div>
+    </div>
+    <div class="tab" id="t-out">
+      <h3>Exportar VRM</h3>
+      <label class="field"><span>Nome do avatar</span><input type="text" id="mTitle" value="Meu avatar"></label>
+      <label class="field"><span>Autor</span><input type="text" id="mAuthor" value=""></label>
+      <label class="field"><span>Shader</span><select id="mShader"><option value="mtoon">MToon (toon, com sombra suave)</option><option value="unlit">Sem luz (cor chapada)</option></select></label>
+      <div class="row" style="border:0"><input type="checkbox" class="tog" id="tpose" checked><label for="tpose" class="nm">Endireitar braços para T-pose</label></div>
+      <div class="row" style="border:0"><input type="checkbox" class="tog" id="perfectSync" checked><label for="perfectSync" class="nm">Perfect Sync (rosto completo pra face tracking, se o avatar tiver)</label></div>
+      <ul class="msgs" id="msgs"></ul>
+      <p class="note">Depois de gerar, o VRM aparece no palco rodando de verdade (física, boca, piscar) para você conferir antes de salvar. No VSeeFace: "Abrir outro avatar" e escolha o .vrm.</p>
+      <details><summary>Cache</summary><p class="hint" id="cacheInfo">…</p><button class="btn sm" id="clearCache">Limpar cache</button></details>
+    </div>
+    <div class="dock">
+      <p id="dockMsg">Abra um avatar para começar.</p>
+      <div class="dockBtns"><button class="btn pri" id="build" disabled>Gerar VRM</button><button class="btn" id="save" disabled>Salvar .vrm…</button></div>
+    </div>
+  </aside>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "name": "vrchat-para-vrm",
+  "productName": "VRChat para VRM",
+  "version": "1.0.0",
+  "description": "Converte avatares do VRChat (.unitypackage) em VRM para VTubing",
+  "main": "main.js",
+  "author": "Caio",
+  "license": "MIT",
+  "scripts": { "start": "electron ." },
+  "dependencies": { "js-yaml": "4.1.0" },
+  "devDependencies": { "electron": "33.4.11" }
+}

@@ -1,0 +1,8 @@
+node_modules/
+dist/
+out/
+*.zip
+*.vrm
+*.unitypackage
+.DS_Store
+Thumbs.db
