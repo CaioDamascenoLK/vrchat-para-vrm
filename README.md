@@ -1,6 +1,6 @@
-# VRChat para VRM 🦇
+# VRChat para VRM 
 
-Converte avatares do **VRChat** (`.unitypackage`) em **VRM**, pra usar como VTuber no VSeeFace, Warudo, VNyan ou no [MorcegoCam](https://github.com/CaioDamascenoLK/morcegocam), sem precisar abrir a Unity.
+Converte avatares do **VRChat** (`.unitypackage`) em **VRM**, pra usar como VTuber no VSeeFace, Warudo ou no VNyan, sem precisar abrir a Unity.
 
 ## O que ele faz
 
