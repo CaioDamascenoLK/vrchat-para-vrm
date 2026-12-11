@@ -62,12 +62,17 @@ async function openPath(p) {
     }
     S.loose = false;
     if (!r.avatars.length) { busy(null); return toast(r.fbxCount ? 'Achei FBX no pacote, mas nenhum prefab de avatar usando ele. Tente abrir o .fbx direto.' : 'Esse pacote não tem avatar (nenhum FBX).'); }
-    const withDesc = r.avatars.filter(a => a.descriptor);
+    const real = r.avatars.filter(a => a.isAvatar), withDesc = real.filter(a => a.descriptor);
     if (r.avatars.length === 1) return chooseAvatar(0);
     if (withDesc.length === 1) return chooseAvatar(withDesc[0].i); // só um é avatar do VRChat de verdade
+    if (!withDesc.length && real.length === 1) return chooseAvatar(real[0].i);
     busy(null);
     $('#drop').style.display = '';
-    $('#dropCard').innerHTML = '<h2>Qual avatar?</h2><p>Esse pacote tem mais de um avatar montado.</p>' + r.avatars.map(a => `<button class="av" data-av="${a.i}">${esc(a.name)}<small>${esc(a.path)} · ${a.renderers} peças${a.descriptor ? ' · avatar do VRChat' : ''}</small></button>`).join('');
+    const btn = a => `<button class="av${a.isAvatar ? '' : ' extra'}" data-av="${a.i}">${esc(a.name)}<small>${esc(a.path)} · ${a.renderers} peças${a.descriptor ? ' · avatar do VRChat' : ''}</small></button>`;
+    const extras = r.avatars.filter(a => !a.isAvatar);
+    const top = real.length ? real : r.avatars;
+    $('#dropCard').innerHTML = '<h2>Qual avatar?</h2><p>' + (top.length > 1 ? 'Esse pacote tem mais de um avatar montado.' : 'Achei esse avatar no pacote.') + '</p>' + top.map(btn).join('') +
+      (real.length && extras.length ? `<details class="extras"><summary>Outros prefabs (${extras.length}) · parecem roupa, acessório ou extra</summary>${extras.map(btn).join('')}</details>` : '');
   } catch (err) { console.error(err); busy(null); toast('Não consegui abrir: ' + (err.message || err)); }
 }
 $('#drop').addEventListener('click', ev => { const b = ev.target.closest('[data-av]'); if (b) chooseAvatar(+b.dataset.av); });

@@ -71,7 +71,7 @@ ipcMain.handle('import', async (_e, filePath) => {
     w.on('error', reject);
   });
   pkg = { entries: res.entries, avatars: res.avatars, dir: out };
-  return { kind: 'package', name: path.basename(filePath), avatars: res.avatars.map((a, i) => ({ i, name: a.name, path: a.path, renderers: a.renderers, descriptor: a.descriptor })), fbxCount: res.entries.filter(e => /\.fbx$/i.test(e.path)).length };
+  return { kind: 'package', name: path.basename(filePath), avatars: res.avatars.map((a, i) => ({ i, name: a.name, path: a.path, renderers: a.renderers, descriptor: a.descriptor, isAvatar: a.isAvatar })), fbxCount: res.entries.filter(e => /\.fbx$/i.test(e.path)).length };
 });
 
 ipcMain.handle('describe', async (_e, i) => {
