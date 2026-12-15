@@ -309,10 +309,21 @@ function setShape(mesh, name, w, rebuildNow = true) {
 }
 
 // ---------- montar o modelo ----------
+// "TOPS: Camiseta", "[TOP] Camiseta", "TOP_Camiseta" ou "Tops/Camiseta" viram a categoria Tops
 function catOf(name) {
-  const m = name.match(/^\s*([^:]+?)\s*:/); if (!m) return 'Outros';
+  const m = name.match(/^\s*\[([^\]]{2,14})\]/) || name.match(/^\s*([^:\[\]]{2,20}?)\s*:/) || name.match(/^\s*([A-Z]{2,8})(?:_|\s+-\s+)/);
+  if (!m) {
+    const n = name.toLowerCase();
+    if (/hair|bang|ponytail|pigtail|braid/.test(n)) return 'Cabelo';
+    if (/boot|shoe|sneaker|heel|sandal|platform|slipper/.test(n)) return 'Shoes';
+    if (/sock|thigh\s*high|stocking|tights|legwarmer|leg warmer/.test(n)) return 'Meias';
+    if (/jean|short|skirt|pant|trouser|legging|panty|panties|underwear|thong/.test(n)) return 'Bottoms';
+    if (/top|shirt|jacket|hoodie|sweater|coat|vest|bra\b|bodysuit|dress|crop|tank|corset|blouse/.test(n)) return 'Tops';
+    if (/choker|collar|necklace|glasses|headset|earring|piercing|ring|bracelet|harness|belt|chain|hat|cap|bow|mask|glove/.test(n)) return 'Acessórios';
+    return 'Outros';
+  }
   let c = m[1].trim().toUpperCase();
-  c = { TOP: 'TOPS', BOTTOM: 'BOTTOMS', SHOE: 'SHOES' }[c] || c;
+  c = { TOP: 'TOPS', BOTTOM: 'BOTTOMS', BOT: 'BOTTOMS', BOTS: 'BOTTOMS', SHOE: 'SHOES', SHO: 'SHOES', ACC: 'ACESSÓRIOS', ACCS: 'ACESSÓRIOS', ACCESSORIES: 'ACESSÓRIOS', BODY_ACC: 'ACESSÓRIOS', 'BODY ACC': 'ACESSÓRIOS', HAIR: 'CABELO', HAIRS: 'CABELO', HAIRSTYLE: 'CABELO', HAIRSTYLES: 'CABELO' }[c] || c;
   return c.charAt(0) + c.slice(1).toLowerCase();
 }
 async function setModel(root, label) {
@@ -415,15 +426,22 @@ $('#allOff').addEventListener('click', () => { S.items.forEach(it => it.mesh.vis
 // e só vale quando a peça está aparecendo.
 const FIT_RE = /shrink|hide|squish|squash|flat+en|flat|tuck|compress|smaller|thin+er|fix|clip|under|cloth|outfit|wear|[ _\-]on$|^on[ _]|[ _]on[ _]|_on\b/i;
 const STOP = new Set(['on', 'off', 'shrink', 'hide', 'fix', 'for', 'body', 'the', 'and', 'flat', 'flatten', 'squish', 'squash', 'tuck', 'compress', 'under', 'clip', 'cloth', 'clothes', 'outfit', 'wear', 'smaller', 'thin', 'left', 'right', 'mesh', 'shape', 'key', 'blend', 'acc', 'body_acc', 'bodyacc', 'other', 'misc', 'ver', 'version', 'new', 'old']);
-const toks = str => str.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z0-9]+/).filter(t => t.length >= 3 && !STOP.has(t) && !/^v?\d+$/.test(t));
+const toks = str => {
+  const t = str.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z0-9]+/).filter(t => t.length >= 3 && !STOP.has(t) && !/^v?\d+$/.test(t));
+  const whole = str.toLowerCase().replace(/[^a-z0-9]+/g, ''); if (whole.length >= 4 && whole.length <= 14 && !t.includes(whole)) t.push(whole);
+  return t;
+};
 const tokMatch = (a, b) => a === b || (a.length >= 4 && b.length >= 4 && (a.startsWith(b) || b.startsWith(a)));
+const pieceName = l => l.replace(/^\s*\[[^\]]*\]\s*/, '').replace(/^[^:]+:\s*/, '');
+// palavras do corpo que apontam pra um tipo de roupa ("Flat Foot" é do sapato, "Arms Shrink" é da manga)
+const CAT_SYN = { shoes: ['foot', 'feet', 'toe', 'toes', 'heel', 'ankle'], tops: ['chest', 'breast', 'boob', 'boobs', 'torso', 'belly'], bottoms: ['hip', 'hips', 'butt', 'waist', 'crotch'], 'acessórios': [] };
 const isBodyish = it => /body|hair|head|face|eye|teeth|tongue|nail|lash|brow/i.test(it.label) && !/acc|cloth|top|bottom|shoe|sock/i.test(it.cat + ' ' + it.label);
 function setupFit() {
   S.fit = [];
   let prefFit = {}; try { prefFit = (JSON.parse(localStorage.getItem(prefKey()) || 'null') || {}).fit || {}; } catch (e) { /* sem prefs */ }
   const faceNames = new Set((S.faceBase || []).map(b => b.mesh.uuid + '|' + b.name));
   const pieces = S.items.filter(it => !isBodyish(it) && it.rec);
-  const pTok = new Map(pieces.map(it => [it, toks(it.label.replace(/^[^:]+:\s*/, '')).concat(toks(it.cat))]));
+  const pTok = new Map(pieces.map(it => [it, toks(pieceName(it.label)).concat(toks(it.cat), CAT_SYN[it.cat.toLowerCase()] || [])]));
   const defOn = pieces.filter(it => it.def && !/hair|cabelo/i.test(it.cat));
   for (const it of S.items) {
     const ud = it.mesh.userData; if (!ud.sparse || !ud.morphNames) continue;
@@ -435,8 +453,10 @@ function setupFit() {
       if (faceNames.has(it.mesh.uuid + '|' + nm) || isExprMorph(it.mesh, nm)) continue;
       // liga às peças que dividem palavras com o nome da shape
       const st = toks(nm); let best = 0, links = [];
+      const hairShape = /hair|bang/i.test(nm);
       for (const pc of pieces) {
         if (pc === it) continue;
+        if (hairShape && !/hair|bang|hood|hat|cap|helmet|headset|beanie|ears|crown|bow/i.test(pc.label)) continue;
         const sc = st.filter(t => pTok.get(pc).some(u => tokMatch(t, u))).length;
         if (sc > best) { best = sc; links = [pc]; } else if (sc && sc === best) links.push(pc);
       }
@@ -446,7 +466,7 @@ function setupFit() {
         if (!links.length) continue;
       }
       const key = (ud.orig || it.mesh.name) + '|' + nm;
-      S.fit.push({ key, mesh: it.mesh, owner: it, name: nm, def, on: def || 1, links, guess: !best, mode: prefFit[key] || 'auto' });
+      S.fit.push({ key, mesh: it.mesh, owner: it, name: nm, def, on: def || 1, links, guess: !best, inv: /\boff\b|\bremoved?\b|\bnone\b|\bno[ _]/i.test(nm) && !!best, mode: prefFit[key] || 'auto' });
     }
   }
   applyFit(); renderFit();
@@ -455,7 +475,8 @@ function fitTarget(f) {
   if (f.mode === 'on') return f.on;
   if (f.mode === 'off') return 0;
   if (!f.def && f.guess) return 0;
-  return f.links.some(l => l.mesh.visible) ? f.on : 0;
+  const shown = f.links.some(l => l.mesh.visible);
+  return (f.inv ? !shown : shown) ? f.on : 0;
 }
 function applyFit() {
   if (!S.fit || !S.fit.length) return;
@@ -474,7 +495,7 @@ function renderFit() {
   const list = S.fit || [];
   box.style.display = list.length ? '' : 'none';
   $('#fitList').innerHTML = list.map((f, i) => {
-    const w = fitTarget(f), names = f.links.slice(0, 2).map(l => l.label.replace(/^[^:]+:\s*/, '')).join(', ') + (f.links.length > 2 ? '…' : '');
+    const w = fitTarget(f), names = f.links.slice(0, 2).map(l => pieceName(l.label)).join(', ') + (f.links.length > 2 ? '…' : '');
     return `<div class="fitrow"><div class="nm"><b>${esc(f.name)}</b><small>${f.guess ? 'roupas padrão' : 'peça: ' + esc(names)} · ${w ? '<span class="tag on">ativa</span>' : '<span class="tag">desligada</span>'}</small></div>
       <select data-fit="${i}" aria-label="Quando usar ${esc(f.name)}"><option value="auto"${f.mode === 'auto' ? ' selected' : ''}>Automático</option><option value="on"${f.mode === 'on' ? ' selected' : ''}>Sempre</option><option value="off"${f.mode === 'off' ? ' selected' : ''}>Nunca</option></select></div>`;
   }).join('');

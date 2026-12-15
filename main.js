@@ -106,9 +106,12 @@ if (process.env.VRC2VRM_AUTOTEST) {
     const wait = async (expr, ms) => { const t = Date.now(); while (Date.now() - t < ms) { if (await wc.executeJavaScript(expr)) return true; await new Promise(r => setTimeout(r, 1000)); } return false; };
     const t0 = Date.now();
     await wc.executeJavaScript(`window.__open(${JSON.stringify(process.env.VRC2VRM_AUTOTEST)})`);
+    // se aparecer a escolha de avatar, pega o primeiro (o de nota mais alta)
+    (async () => { for (let i = 0; i < 600; i++) { await new Promise(r => setTimeout(r, 1000)); if (await wc.executeJavaScript(`(()=>{const b=document.querySelector('#dropCard .av');if(b&&document.querySelector('#drop').style.display!=='none'){console.warn('[escolha] '+[...document.querySelectorAll('#dropCard .av')].map(x=>x.firstChild.textContent).join(' | '));b.click();return true}return !!(window.__S&&window.__S.root)})()`)) return; } })();
     const ok = await wait(`!!(window.__S && window.__S.root) && !document.querySelector('#busy').classList.contains('on')`, 600000);
     console.log('[autotest] info', await wc.executeJavaScript(`JSON.stringify((()=>{const S=window.__S;return{items:S.items.length,vis:S.items.filter(i=>i.mesh.visible).length,bones:Object.keys(S.boneMap).length,exprs:Object.fromEntries(Object.entries(S.exprs).map(([k,v])=>[k,v.map(r=>r.name).join('+')])),springs:S.springs.length,semTex:[...S.mats.values()].filter(m=>!m.mat.map).map(m=>m.name),mats:S.mats.size,title:document.querySelector('#mTitle').value,src:S.src&&S.src.version}})())`));
     console.log('[autotest] carregou:', ok, ((Date.now() - t0) / 1000).toFixed(1) + 's', await wc.executeJavaScript(`document.querySelector('#hud').innerText`));
+    if (process.env.VRC2VRM_AUTOTEST_PRESHOT) { await new Promise(r => setTimeout(r, 4000)); fs.writeFileSync(process.env.VRC2VRM_AUTOTEST_PRESHOT, (await wc.capturePage()).toPNG()); }
     if (process.env.VRC2VRM_AUTOTEST_JS) console.log('[autotest] ajuste:', await wc.executeJavaScript(process.env.VRC2VRM_AUTOTEST_JS));
     await wc.executeJavaScript(`document.querySelector('#build').click()`);
     if (process.env.VRC2VRM_NOTEST) {
