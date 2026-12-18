@@ -26,7 +26,7 @@ jobs:
         run: |
           npm ci
           npx --yes @electron/packager . "VRChat para VRM" --platform=win32 --arch=x64 --electron-version=33.4.11 `
-            --out=out --overwrite --ignore="^/tools" --ignore="^/out" --ignore="^/\.github" --ignore="^/docs"
+            --out=out --overwrite --asar=false --ignore="^/tools" --ignore="^/out" --ignore="^/\.github" --ignore="^/docs"
           $app = "out/VRChat para VRM-win32-x64"
           Copy-Item docs/LEIA-ME.txt "$app/LEIA-ME.txt"
           Rename-Item $app "VRChat para VRM"
