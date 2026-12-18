@@ -21,8 +21,10 @@ jobs:
 
       - name: Monta o app
         shell: pwsh
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'  # o packager baixa o Electron do Windows sozinho
         run: |
-          npm ci --omit=dev
+          npm ci
           npx --yes @electron/packager . "VRChat para VRM" --platform=win32 --arch=x64 --electron-version=33.4.11 `
             --out=out --overwrite --ignore="^/tools" --ignore="^/out" --ignore="^/\.github" --ignore="^/docs"
           $app = "out/VRChat para VRM-win32-x64"
