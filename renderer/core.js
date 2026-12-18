@@ -193,6 +193,8 @@ export function computeFrame(root, meshes, facing) {
   root.updateMatrixWorld(true);
   const box = new THREE.Box3();
   meshes.forEach(m => box.expandByObject(m, true));
+  if (box.isEmpty()) root.traverse(o => { if (o.isMesh) box.expandByObject(o, true); }); // nada visível: mede pelo modelo inteiro
+  if (box.isEmpty()) box.set(new THREE.Vector3(-0.5, 0, -0.5), new THREE.Vector3(0.5, 1.6, 0.5));
   const h = box.max.y - box.min.y;
   const s = h > 2000 ? 0.001 : h > 20 ? 0.01 : 1;
   let theta = Math.PI - Math.atan2(facing.x, facing.z);

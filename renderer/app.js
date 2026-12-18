@@ -261,7 +261,8 @@ function resolveInstance(root) {
     else if (m.p.startsWith('m_BlendShapeWeights.Array.data[')) { if (!blends.has(o)) blends.set(o, []); blends.get(o)[+idx] = +m.v || 0; }
   }
   for (const h of d.removed || []) { const o = get(h); if (o) goActive.set(o, false); }
-  const active = o => { for (let x = o; x; x = x.parent) if (goActive.get(x) === false) return false; return true; };
+  // a raiz do avatar (e acima dela) não conta: tem prefab salvo desligado que o VRChat liga ao subir
+  const active = o => { for (let x = o; x && x !== root; x = x.parent) if (goActive.get(x) === false) return false; return true; };
   d.renderers = [];
   root.traverse(o => {
     if (!o.isMesh) return;
@@ -343,6 +344,12 @@ async function setModel(root, label) {
       if (r && it.mesh.userData.sparse) r.blend.forEach((w, i) => { const nm = it.mesh.userData.morphNames[i]; if (w && nm) it.mesh.userData.want.set(nm, w / 100); });
     }
   } else S.items.forEach(it => it.cat = catOf(it.label));
+  // segurança: se o prefab deixou tudo desligado (alguns são salvos assim e o menu do VRChat liga as peças),
+  // liga tudo pra não abrir uma cena vazia. Aí é só desligar o que não quiser.
+  if (S.items.length && !S.items.some(it => it.def)) {
+    S.items.forEach(it => { it.def = true; it.mesh.visible = true; });
+    S.allOffFallback = true;
+  } else S.allOffFallback = false;
   S.items.forEach(it => { if (it.mesh.userData.want && it.mesh.userData.want.size) applyMorphs(it.mesh); });
   S.bones = collectBones(root);
   const am = autoMap(root, S.bones); S.boneMap = am.map; S.facing = am.facing;
@@ -358,6 +365,7 @@ async function setModel(root, label) {
   $('#drop').style.display = 'none';
   buildMaterials();
   const restored = loadPrefs();
+  if (S.allOffFallback && !restored) toast('Esse avatar veio com todas as peças desligadas. Liguei tudo: agora é só desligar o que não quiser.');
   S.sel.clear(); syncColorBox();
   setupExpressions();
   loadExprPrefs();
@@ -406,7 +414,10 @@ function renderMeshes() {
     return `<div class="row${S.adjItem === it ? ' cur' : ''}"><input type="checkbox" class="tog" data-m="${i}" id="mv${i}" ${m.visible ? 'checked' : ''}><label for="mv${i}" class="nm">${esc(short)}${it.def && S.desc ? '<span class="tag">padrão</span>' : ''}${moved ? '<span class="tag">ajustada</span>' : ''}<br><small>${m.geometry.attributes.position.count.toLocaleString('pt-BR')} vértices</small></label><button class="btn sm" data-adj="${i}">Ajustar</button></div>`;
   }).join('')).join('') : '<p class="empty">Nada com esse nome.</p>';
 }
-async function visChanged() { applyFit(); savePrefs(); renderMeshes(); validate(); hud(); renderSprings(); await loadVisibleTextures(); }
+async function visChanged() {
+  // se abriu sem nada visível, o enquadramento ficou sem medida: refaz quando uma peça aparece
+  if (!isFinite(S.frame.height) || !isFinite(S.frame.minY)) { S.frame = computeFrame(S.root, visibleMeshes(), S.facing); frameCamera(); }
+  applyFit(); savePrefs(); renderMeshes(); validate(); hud(); renderSprings(); await loadVisibleTextures(); }
 $('#meshList').addEventListener('change', ev => { const i = ev.target.dataset.m; if (i == null) return; S.items[+i].mesh.visible = ev.target.checked; visChanged(); });
 $('#meshList').addEventListener('click', ev => {
   if (ev.target.dataset.adj != null) { openAdjust(S.items[+ev.target.dataset.adj]); return; }
