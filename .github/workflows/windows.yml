@@ -28,6 +28,13 @@ jobs:
           npx --yes @electron/packager . "VRChat para VRM" --platform=win32 --arch=x64 --electron-version=33.4.11 `
             --out=out --overwrite --asar=false --ignore="^[/\\]tools([/\\]|$)" --ignore="^[/\\]\.github([/\\]|$)" --ignore="^[/\\]docs([/\\]|$)"
           $app = "out/VRChat para VRM-win32-x64"
+          # garante a pasta renderer inteira (o packager estava deixando partes de fora no Windows)
+          Write-Host "no repositório: $(Test-Path renderer/vendor/three/build/three.module.min.js)"
+          Write-Host "no pacote antes: $(Test-Path "$app/resources/app/renderer/vendor/three/build/three.module.min.js")"
+          robocopy renderer "$app/resources/app/renderer" /E /NFL /NDL /NJH /NJS /NP
+          if ($LASTEXITCODE -ge 8) { throw "robocopy falhou" }
+          $global:LASTEXITCODE = 0
+          Get-ChildItem -Recurse "$app/resources/app/renderer/vendor/three" | Select-Object -First 5 FullName
           if (-not (Test-Path "$app/resources/app/renderer/vendor/three/build/three.module.min.js")) { throw "faltou o three.module.min.js no pacote" }
           Copy-Item docs/LEIA-ME.txt "$app/LEIA-ME.txt"
           Rename-Item $app "VRChat para VRM"
