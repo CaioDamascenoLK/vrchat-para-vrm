@@ -26,8 +26,9 @@ jobs:
         run: |
           npm ci
           npx --yes @electron/packager . "VRChat para VRM" --platform=win32 --arch=x64 --electron-version=33.4.11 `
-            --out=out --overwrite --asar=false --ignore="^/tools" --ignore="^/out" --ignore="^/\.github" --ignore="^/docs"
+            --out=out --overwrite --asar=false --ignore="^[/\\]tools([/\\]|$)" --ignore="^[/\\]\.github([/\\]|$)" --ignore="^[/\\]docs([/\\]|$)"
           $app = "out/VRChat para VRM-win32-x64"
+          if (-not (Test-Path "$app/resources/app/renderer/vendor/three/build/three.module.min.js")) { throw "faltou o three.module.min.js no pacote" }
           Copy-Item docs/LEIA-ME.txt "$app/LEIA-ME.txt"
           Rename-Item $app "VRChat para VRM"
           Compress-Archive -Path "out/VRChat para VRM" -DestinationPath VRChat-para-VRM-win64.zip
