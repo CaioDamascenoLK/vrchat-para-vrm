@@ -22,7 +22,7 @@ npm install
 npm start
 ```
 
-Ou baixe a versão pronta pra Windows na aba **Releases**.
+Ou baixe a versão pronta pra Windows na aba **Releases**. Pra lançar uma versão nova é só aumentar a `version` no `package.json`: o GitHub Actions monta e publica sozinho (veja `docs/novidades/LEIA.md`).
 
 ## Extra: `tools/vestir.py`
 

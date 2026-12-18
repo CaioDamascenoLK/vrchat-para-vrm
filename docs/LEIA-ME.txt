@@ -1,0 +1,22 @@
+VRChat para VRM - Caio
+
+COMO USAR
+1. Abra "VRChat para VRM.exe" (não precisa instalar nada).
+   Se o Windows mostrar "O Windows protegeu o computador", clique em
+   "Mais informações" e depois "Executar assim mesmo" (o app não é assinado).
+2. Clique em "Abrir avatar" e escolha o .unitypackage do avatar
+   (ou um .vrm pronto, para ajustar e exportar de novo).
+   (Também dá para arrastar o arquivo para a janela.)
+3. Ele lê o prefab e monta o avatar como está no VRChat: roupas ligadas,
+   materiais, shape keys, visemas e física (PhysBones).
+4. Troque as peças que quiser, confira as abas e clique em "Gerar VRM".
+5. O VRM aparece rodando no palco. Teste piscar/falar/acenar e salve.
+6. No VSeeFace / Warudo / VNyan, abra o .vrm.
+
+OBSERVAÇÕES
+- A primeira abertura de um pacote grande descompacta para o disco
+  (alguns segundos). Nas próximas, abre na hora. Dá para limpar o cache
+  na aba Exportar.
+- Acessórios que vêm de outro FBX (ex: óculos separados) ainda ficam de fora.
+- Texturas .psd são convertidas automaticamente (precisam ter sido salvas
+  com "Maximizar compatibilidade", que é o padrão do Photoshop).

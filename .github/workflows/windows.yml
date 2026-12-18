@@ -1,0 +1,53 @@
+# Monta o VRChat para VRM pra Windows e, quando a versão do package.json muda, cria a release sozinho.
+name: Build Windows
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Monta o app
+        shell: pwsh
+        run: |
+          npm ci --omit=dev
+          npx --yes @electron/packager . "VRChat para VRM" --platform=win32 --arch=x64 --electron-version=33.4.11 `
+            --out=out --overwrite --ignore="^/tools" --ignore="^/out" --ignore="^/\.github" --ignore="^/docs"
+          $app = "out/VRChat para VRM-win32-x64"
+          Copy-Item docs/LEIA-ME.txt "$app/LEIA-ME.txt"
+          Rename-Item $app "VRChat para VRM"
+          Compress-Archive -Path "out/VRChat para VRM" -DestinationPath VRChat-para-VRM-win64.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VRChat-para-VRM-win64
+          path: VRChat-para-VRM-win64.zip
+
+      - name: Release automática
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ver = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $tag = "v$ver"
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -eq 0) { Write-Host "Release $tag já existe, nada a fazer"; exit 0 }
+          $notes = "docs/novidades/$tag.md"
+          if (Test-Path $notes) {
+            gh release create $tag VRChat-para-VRM-win64.zip --title "VRChat para VRM $ver" --notes-file $notes --target $env:GITHUB_SHA
+          } else {
+            gh release create $tag VRChat-para-VRM-win64.zip --title "VRChat para VRM $ver" --generate-notes --target $env:GITHUB_SHA
+          }
+          exit 0
