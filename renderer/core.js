@@ -413,6 +413,16 @@ export async function convertToVRM(opt) {
     materialProperties
   };
   json.asset = { ...(json.asset || {}), generator: 'VRChat2VRM web' };
+  // guarda-roupa pro MorcegoCam: quais nós são peças (e se começam ligadas) e quais formas do corpo
+  // acompanham cada peça (o corpo que afina por baixo da roupa). Outros apps ignoram esse "extras".
+  if (opt.wardrobe) {
+    const outName = new Map(meshOut.map(m => [m.src, m.out.name]));
+    json.extras = Object.assign(json.extras || {}, { morcegoWardrobe: {
+      version: 1,
+      pieces: opt.wardrobe.pieces.map((p, id) => ({ id, node: outName.get(p.mesh), name: p.name, cat: p.cat, on: !!p.on, body: !!p.body })).filter(p => p.node),
+      fits: opt.wardrobe.fits.map(f => ({ node: outName.get(f.mesh), morph: f.morph, value: f.value, links: f.links, inv: !!f.inv })).filter(f => f.node && f.links.length)
+    } });
+  }
   return writeGLB(json, bin);
 }
 

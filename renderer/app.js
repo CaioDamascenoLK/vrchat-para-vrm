@@ -709,9 +709,9 @@ function styleMat(st) {
   m.side = st.double || st.mode !== 'opaque' ? THREE.DoubleSide : THREE.FrontSide;
   m.needsUpdate = true;
 }
-async function loadVisibleTextures() {
+async function loadVisibleTextures(all = false) {
   const need = new Set();
-  for (const it of S.items) if (meshVisible(it.mesh)) it.matKeys.forEach(k => need.add(k));
+  for (const it of S.items) if (all || meshVisible(it.mesh)) it.matKeys.forEach(k => need.add(k));
   const jobs = [...need].map(async k => {
     const st = S.mats.get(k);
     if (st.tex && S.gltfTex.has(st.tex)) { const t = S.gltfTex.get(st.tex); if (st.mat.map !== t) { st.mat.map = t; st.mat.needsUpdate = true; } return; }
@@ -1166,7 +1166,8 @@ $('#build').addEventListener('click', async () => {
     busy('Preparando…', 0.1); await nextFrame(); if (window.__dbg) console.warn('[etapa] preparando');
     if (S.vrm) { scene.remove(S.vrm.scene); VRMUtils.deepDispose(S.vrm.scene); S.vrm = null; }
     S.root.visible = true;
-    await loadVisibleTextures(); if (window.__dbg) console.warn('[etapa] texturas ok');
+    const wardrobe = !!($('#wardrobe') && $('#wardrobe').checked);
+    await loadVisibleTextures(wardrobe); if (window.__dbg) console.warn('[etapa] texturas ok');
     // garante que as shape keys das expressões existam na malha
     const touched = new Set();
     for (const arr of Object.values(S.exprs)) for (const r of arr) if (!r.mesh.userData.want.has(r.name)) { r.mesh.userData.want.set(r.name, 0); touched.add(r.mesh); }
@@ -1180,7 +1181,23 @@ $('#build').addEventListener('click', async () => {
     const keepMorphs = new Map();
     for (const arr of Object.values(S.exprs)) for (const r of arr) { if (!keepMorphs.has(r.mesh)) keepMorphs.set(r.mesh, new Set()); keepMorphs.get(r.mesh).add(r.name); }
     vis.forEach(m => { if (!keepMorphs.has(m)) keepMorphs.set(m, new Set()); });
-    const ps = $('#perfectSync').checked ? perfectSyncRefs(S.items.filter(it => it.mesh.userData.sparse && vis.includes(it.mesh))) : null;
+    // roupas trocáveis: leva todas as peças, e as formas de "corpo encolhido" automáticas viram formas
+    // de verdade no VRM (o MorcegoCam liga cada uma junto com a peça dela, em vez de ficar fixa no corpo)
+    let outMeshes = vis, wardrobeInfo = null;
+    if (wardrobe) {
+      const its = S.items.filter(it => it.mesh.geometry && it.mesh.geometry.attributes.position && it.mesh.geometry.attributes.position.count);
+      outMeshes = its.map(it => it.mesh);
+      outMeshes.forEach(m => { if (!keepMorphs.has(m)) keepMorphs.set(m, new Set()); });
+      const dyn = (S.fit || []).filter(f => f.mode === 'auto' && !(!f.def && f.guess) && f.links.length);
+      const tf = new Set();
+      for (const f of dyn) { f.mesh.userData.want.set(f.name, 0); tf.add(f.mesh); if (!keepMorphs.has(f.mesh)) keepMorphs.set(f.mesh, new Set()); keepMorphs.get(f.mesh).add(f.name); }
+      tf.forEach(applyMorphs);
+      wardrobeInfo = {
+        pieces: its.map(it => ({ mesh: it.mesh, name: pieceName(it.label) || it.label, cat: it.cat, on: meshVisible(it.mesh), body: isBodyish(it) })),
+        fits: dyn.map(f => ({ mesh: f.mesh, morph: f.name, value: f.on, links: f.links.map(l => its.indexOf(l)).filter(i => i >= 0), inv: !!f.inv }))
+      };
+    }
+    const ps = $('#perfectSync').checked ? perfectSyncRefs(S.items.filter(it => it.mesh.userData.sparse && outMeshes.includes(it.mesh))) : null;
     if (ps) {
       const tm = new Set();
       for (const arr of Object.values(ps)) for (const r of arr) { if (!r.mesh.userData.want.has(r.name)) { r.mesh.userData.want.set(r.name, 0); tm.add(r.mesh); } keepMorphs.get(r.mesh).add(r.name); }
@@ -1197,9 +1214,9 @@ $('#build').addEventListener('click', async () => {
       if (st.mat.map && st.mat.map.image) st.mat.map = bakeTexture(st.mat.map, st.adj);
       else st.mat.color.copy(adjustColor(st.mat.color, st.adj));
     }
-    busy('Convertendo ' + vis.length + ' peças…', 0.3, 'Peças com muitos vértices demoram um pouco.'); await nextFrame();
-    try { S.vrmBuf = await convertToVRM({ root: S.root, meshes: vis, boneMap: S.boneMap, expressions: S.exprs, springs, C: S.frame.C, height: S.frame.height, perfectSync: ps || undefined, meta: { title: $('#mTitle').value.trim(), author: $('#mAuthor').value.trim() }, shader: $('#mShader').value, matModes, matDouble, keepMorphs }); }
-    finally { for (const [st, map, col] of restoreMats) { if (st.mat.map !== map) st.mat.map.dispose(); st.mat.map = map; st.mat.color.copy(col); } }
+    busy('Convertendo ' + outMeshes.length + ' peças…', 0.3, 'Peças com muitos vértices demoram um pouco.'); await nextFrame();
+    try { S.vrmBuf = await convertToVRM({ root: S.root, meshes: outMeshes, boneMap: S.boneMap, expressions: S.exprs, springs, C: S.frame.C, height: S.frame.height, perfectSync: ps || undefined, meta: { title: $('#mTitle').value.trim(), author: $('#mAuthor').value.trim() }, shader: $('#mShader').value, matModes, matDouble, keepMorphs, wardrobe: wardrobeInfo }); }
+    finally { for (const [st, map, col] of restoreMats) { if (st.mat.map !== map) st.mat.map.dispose(); st.mat.map = map; st.mat.color.copy(col); } if (wardrobe) applyFit(); }
     if (window.__dbg) console.warn('[etapa] convertido', S.vrmBuf && S.vrmBuf.byteLength);
     if (window.__noTest) { window.__built = true; busy(null); return; }
     busy('Testando o VRM…', 0.85); await nextFrame();
@@ -1207,6 +1224,17 @@ $('#build').addEventListener('click', async () => {
     const g = await loader.parseAsync(S.vrmBuf.slice(0), '');
     const vrm = g.userData.vrm;
     VRMUtils.rotateVRM0(vrm);
+    // roupas trocáveis: no teste mostra igual ao MorcegoCam (peças desligadas escondidas, corpo acompanhando)
+    const wr = g.parser.json.extras && g.parser.json.extras.morcegoWardrobe;
+    if (wr) {
+      const on = new Set(wr.pieces.filter(p => p.on).map(p => p.id));
+      for (const p of wr.pieces) { const o = vrm.scene.getObjectByName(p.node); if (o) o.visible = p.on; }
+      for (const f of wr.fits) {
+        const shown = f.links.some(id => on.has(id)), w = (f.inv ? !shown : shown) ? f.value : 0;
+        const o = vrm.scene.getObjectByName(f.node); if (!o) continue;
+        o.traverse(m => { if (m.isMesh && m.morphTargetDictionary && m.morphTargetDictionary[f.morph] != null) m.morphTargetInfluences[m.morphTargetDictionary[f.morph]] = w; });
+      }
+    }
     vrm.scene.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
     S.root.visible = false;
     floor.scale.setScalar(1); floor.position.y = 0;
